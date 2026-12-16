@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>GenericApi: Writing Entities</title>
+<style>
+@page { size: A4; margin: 18mm 17mm 18mm 17mm; }
+* { box-sizing: border-box; }
+body { font-family: "Segoe UI", Calibri, Arial, sans-serif; font-size: 10.4pt; line-height: 1.5; color: #1c2430; margin: 0; }
+h1 { font-size: 25pt; line-height: 1.15; margin: 0 0 6pt; color: #10233f; letter-spacing: -0.3pt; }
+h2 { font-size: 15pt; margin: 0 0 7pt; padding-top: 2pt; color: #10233f; border-bottom: 1.2pt solid #1d5fbf; padding-bottom: 3pt; break-after: avoid; }
+h3 { font-size: 11.5pt; margin: 14pt 0 4pt; color: #1d5fbf; break-after: avoid; }
+p { margin: 0 0 7pt; }
+ul, ol { margin: 0 0 7pt; padding-left: 16pt; }
+li { margin-bottom: 2.5pt; }
+section { margin-top: 20pt; }
+section.first + section { break-before: page; margin-top: 0; }
+section.first { margin-top: 0; }
+code { font-family: Consolas, "Courier New", monospace; font-size: 9.3pt; background: #eef2f7; padding: 0.5pt 3pt; border-radius: 2.5pt; color: #14315c; }
+pre { font-family: Consolas, "Courier New", monospace; font-size: 8.8pt; line-height: 1.42; background: #f5f7fa; border: 0.6pt solid #d5dce6; border-left: 2.4pt solid #1d5fbf; border-radius: 3pt; padding: 7pt 9pt; margin: 4pt 0 9pt; white-space: pre-wrap; overflow-wrap: anywhere; break-inside: avoid; color: #16202e; }
+pre.json { border-left-color: #2a8a5c; }
+pre.http { border-left-color: #b26a00; }
+pre code { background: none; padding: 0; font-size: inherit; color: inherit; }
+.cap { font-size: 8.4pt; font-weight: 600; letter-spacing: 0.5pt; text-transform: uppercase; color: #5b6878; margin: 8pt 0 0; break-after: avoid; }
+table { width: 100%; border-collapse: collapse; margin: 4pt 0 10pt; font-size: 9.5pt; break-inside: avoid; }
+th { text-align: left; background: #10233f; color: #fff; font-weight: 600; padding: 4.5pt 6pt; }
+td { padding: 4.5pt 6pt; border-bottom: 0.6pt solid #d5dce6; vertical-align: top; }
+tr:nth-child(even) td { background: #f7f9fc; }
+td code, th code { font-size: 8.8pt; white-space: nowrap; }
+td.wrap code { white-space: normal; }
+.note { border: 0.6pt solid #e2c98a; background: #fdf7e6; border-radius: 3pt; padding: 6pt 9pt; margin: 6pt 0 9pt; break-inside: avoid; }
+.note b { color: #7a5200; }
+.cover { padding-top: 46mm; }
+.cover .kicker { font-size: 10pt; letter-spacing: 1.6pt; text-transform: uppercase; color: #1d5fbf; font-weight: 600; margin-bottom: 10pt; }
+.cover .lead { font-size: 12.5pt; color: #3a4656; max-width: 135mm; margin-top: 10pt; }
+.cover .box { margin-top: 22mm; border-top: 1.2pt solid #1d5fbf; padding-top: 9pt; }
+.toc { list-style: none; padding: 0; columns: 2; column-gap: 14mm; font-size: 10pt; }
+.toc li { margin-bottom: 4pt; break-inside: avoid; }
+.toc b { color: #1d5fbf; display: inline-block; width: 16pt; }
+.two { display: flex; gap: 9pt; break-inside: avoid; }
+.two > div { flex: 1 1 0; min-width: 0; }
+</style>
+</head>
+<body>
+
+<section class="first cover">
+  <div class="kicker">GenericApi &middot; Developer guide</div>
+  <h1>Writing Entities</h1>
+  <p class="lead">How to add an entity to GenericApi, and every attribute you can put on it, with examples. You write one class. The table, repository, service, endpoints, request and response shapes, validation, filtering and paging come from it.</p>
+  <div class="box">
+    <ul class="toc">
+      <li><b>1</b> How it works</li>
+      <li><b>2</b> Your first entity</li>
+      <li><b>3</b> Rules for the class</li>
+      <li><b>4</b> <code>[Api]</code>: request and response shapes</li>
+      <li><b>5</b> Validation attributes</li>
+      <li><b>6</b> Filter, sort, search, unique</li>
+      <li><b>7</b> References and <code>[Include]</code></li>
+      <li><b>8</b> Nested lists with <code>[Children]</code></li>
+      <li><b>9</b> <code>[ApiEntity]</code>: class-level settings</li>
+      <li><b>10</b> Business rules and <code>[Action]</code></li>
+      <li><b>11</b> Calling the API</li>
+      <li><b>12</b> Errors</li>
+      <li><b>13</b> Cheat sheet and common mistakes</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+<h2>1. How it works</h2>
+<p>At startup the application scans the Domain assembly for every class that derives from <code>BaseEntity</code>. For each one it reads the properties and their attributes by reflection and builds, with no code from you:</p>
+<ul>
+  <li>a database table (through EF Core),</li>
+  <li>a repository and a service (<code>IRepository&lt;T&gt;</code>, <code>IService&lt;T&gt;</code>),</li>
+  <li>six HTTP endpoints,</li>
+  <li>the JSON shape accepted on create, the shape accepted on update, and the shape returned,</li>
+  <li>validation, filtering, sorting, searching and paging.</li>
+</ul>
+<p>There are no DTO classes and no mapping code. The attributes on the entity are the contract.</p>
+
+<h3>What you write, and when</h3>
+<table>
+  <tr><th style="width:42%">You want</th><th>You write</th></tr>
+  <tr><td>A new resource with standard CRUD</td><td>One entity class, then a migration</td></tr>
+  <tr><td>To hide a field, make it read-only, validate it, filter by it</td><td>An attribute on the property</td></tr>
+  <tr><td>A rule that needs logic (&ldquo;price cannot be below cost&rdquo;)</td><td>A small service class for that entity (section 10)</td></tr>
+  <tr><td>An operation that is not CRUD (&ldquo;confirm order&rdquo;)</td><td>One method marked <code>[Action]</code> on that service</td></tr>
+</table>
+
+<h3>Where things live</h3>
+<table>
+  <tr><th style="width:42%">Folder</th><th>Contents</th></tr>
+  <tr><td class="wrap"><code>src/GenericApi.Domain/Entities</code></td><td>Your entity classes. This is where you work.</td></tr>
+  <tr><td class="wrap"><code>src/GenericApi.Domain/Common</code></td><td><code>BaseEntity</code> and the attributes described in this guide</td></tr>
+  <tr><td class="wrap"><code>src/GenericApi.Application/Business</code></td><td>Business services, only for entities that have rules</td></tr>
+  <tr><td class="wrap"><code>src/GenericApi.Infrastructure</code></td><td>EF Core and migrations (generated)</td></tr>
+  <tr><td class="wrap"><code>src/GenericApi.Api</code></td><td>The generic endpoints and error handling. Nothing per entity goes here.</td></tr>
+</table>
+
+<h3>What every entity inherits from <code>BaseEntity</code></h3>
+<table>
+  <tr><th style="width:22%">Property</th><th style="width:18%">JSON</th><th>Behaviour</th></tr>
+  <tr><td><code>Id</code></td><td><code>id</code></td><td>Integer key, set by the database. Returned only. Filterable and sortable.</td></tr>
+  <tr><td><code>CreatedAt</code></td><td><code>createdAt</code></td><td>Set automatically on insert (UTC). Returned only. Sortable.</td></tr>
+  <tr><td><code>UpdatedAt</code></td><td><code>updatedAt</code></td><td>Set automatically on every update (UTC). Returned only. <code>null</code> until the first update.</td></tr>
+  <tr><td><code>RowVersion</code></td><td>never exposed</td><td>Concurrency token. Two simultaneous updates of one row end in 409 for the loser.</td></tr>
+</table>
+<p>Do not declare these yourself.</p>
+</section>
+
+<section>
+<h2>2. Your first entity</h2>
+<h3>Step 1. Add the class</h3>
+<p>Create <code>src/GenericApi.Domain/Entities/Customer.cs</code>:</p>
+<pre><code>using System.ComponentModel.DataAnnotations;
+using GenericApi.Domain.Common;
+
+namespace GenericApi.Domain.Entities;
+
+public class Customer : BaseEntity
+{
+    [Required, MaxLength(200), Filterable, Sortable, Searchable]
+    public string FullName { get; set; } = string.Empty;
+
+    [Required, MaxLength(20), Unique, Filterable, Searchable]
+    public string Phone { get; set; } = string.Empty;
+
+    [MaxLength(200), Filterable]
+    public string? City { get; set; }
+
+    [Filterable, Sortable]
+    public DateOnly? BirthDate { get; set; }
+
+    [Filterable]
+    public bool IsVip { get; set; }
+}</code></pre>
+<p>Nothing is registered anywhere. No <code>DbSet</code>, no service registration, no endpoint.</p>
+
+<h3>Step 2. Add a migration</h3>
+<p>From the <code>GenericApi</code> folder:</p>
+<pre class="http"><code>dotnet ef migrations add AddCustomer -p src/GenericApi.Infrastructure -s src/GenericApi.Api -o Persistence/Migrations</code></pre>
+<p>In Development the migration is applied when the application starts. If you skip this step the application stops at startup with <code>PendingModelChangesWarning</code>.</p>
+
+<h3>Step 3. Run</h3>
+<pre class="http"><code>dotnet run --project src/GenericApi.Api --launch-profile http</code></pre>
+<p>The API listens on <code>http://localhost:5124</code>. You now have:</p>
+<table>
+  <tr><th style="width:44%">Request</th><th>Does</th></tr>
+  <tr><td><code>GET /api/customers</code></td><td>List, with paging, sort, search and filters</td></tr>
+  <tr><td><code>GET /api/customers/{id}</code></td><td>One record</td></tr>
+  <tr><td><code>POST /api/customers</code></td><td>Create</td></tr>
+  <tr><td><code>PUT /api/customers/{id}</code></td><td>Replace: fields you leave out go back to their default</td></tr>
+  <tr><td><code>PATCH /api/customers/{id}</code></td><td>Change only the fields you send</td></tr>
+  <tr><td><code>DELETE /api/customers/{id}</code></td><td>Delete</td></tr>
+</table>
+<p><code>GET /api/_meta</code> lists every entity with its fields, shapes and routes. Use it to check that your attributes did what you meant.</p>
+
+<div class="two">
+<div>
+<p class="cap">Create request</p>
+<pre class="json"><code>POST /api/customers
+{
+  "fullName": "Sara Ahmadi",
+  "phone": "09120000001",
+  "city": "Tehran",
+  "birthDate": "1994-03-21",
+  "isVip": true
+}</code></pre>
+</div>
+<div>
+<p class="cap">Response (201)</p>
+<pre class="json"><code>{
+  "id": 1,
+  "fullName": "Sara Ahmadi",
+  "phone": "09120000001",
+  "city": "Tehran",
+  "birthDate": "1994-03-21",
+  "isVip": true,
+  "createdAt": "2026-12-16T03:15:28.1Z",
+  "updatedAt": null
+}</code></pre>
+</div>
+</div>
+</section>
+
+<section>
+<h2>3. Rules for the class</h2>
+<ul>
+  <li>Derive from <code>BaseEntity</code> and put the class in <code>GenericApi.Domain/Entities</code>.</li>
+  <li>Properties must be <code>public</code> with both <code>get</code> and <code>set</code>.</li>
+  <li>Property names are PascalCase in C# and camelCase in JSON and in the query string: <code>FullName</code> is <code>fullName</code>.</li>
+</ul>
+
+<h3>Route name</h3>
+<p>The route is the class name in kebab-case, pluralised. Override it with <code>[ApiEntity(Route = "...")]</code> (section 9).</p>
+<table>
+  <tr><th style="width:40%">Class</th><th>Route</th></tr>
+  <tr><td><code>Customer</code></td><td><code>/api/customers</code></td></tr>
+  <tr><td><code>Category</code></td><td><code>/api/categories</code></td></tr>
+  <tr><td><code>Warehouse</code></td><td><code>/api/warehouses</code></td></tr>
+  <tr><td><code>PurchaseOrder</code></td><td><code>/api/purchase-orders</code></td></tr>
+  <tr><td><code>Box</code></td><td><code>/api/boxes</code></td></tr>
+</table>
+
+<h3>Supported property types</h3>
+<table>
+  <tr><th style="width:36%">C# type</th><th style="width:30%">JSON</th><th>Notes</th></tr>
+  <tr><td><code>string</code></td><td><code>"text"</code></td><td>See &ldquo;Required and optional&rdquo; below</td></tr>
+  <tr><td><code>int</code>, <code>long</code></td><td><code>42</code></td><td></td></tr>
+  <tr><td><code>decimal</code></td><td><code>12.50</code></td><td>Stored as <code>decimal(18,2)</code>. Use it for money.</td></tr>
+  <tr><td><code>double</code></td><td><code>3.14</code></td><td></td></tr>
+  <tr><td><code>bool</code></td><td><code>true</code></td><td></td></tr>
+  <tr><td><code>DateTime</code></td><td><code>"2026-12-16T09:30:00Z"</code></td><td>Stored and returned as UTC</td></tr>
+  <tr><td><code>DateOnly</code></td><td><code>"2026-12-16"</code></td><td></td></tr>
+  <tr><td><code>TimeOnly</code>, <code>TimeSpan</code></td><td><code>"09:30:00"</code></td><td></td></tr>
+  <tr><td><code>DateTimeOffset</code></td><td><code>"2026-12-16T09:30:00+03:30"</code></td><td></td></tr>
+  <tr><td><code>Guid</code></td><td><code>"3f2a...-..."</code></td><td></td></tr>
+  <tr><td>any <code>enum</code></td><td><code>"Cold"</code></td><td>Sent, returned and stored by name. Numbers are rejected.</td></tr>
+</table>
+<p>A property of any other type (another class, an array) is ignored by the API unless it is a reference marked <code>[Include]</code> or a list marked <code>[Children]</code>.</p>
+
+<h3>Required and optional</h3>
+<table>
+  <tr><th style="width:52%">Declaration</th><th>Meaning</th></tr>
+  <tr><td class="wrap"><code>[Required] public string Name { get; set; } = string.Empty;</code></td><td>Required text. Missing or empty gives 400.</td></tr>
+  <tr><td class="wrap"><code>public string? Note { get; set; }</code></td><td>Optional text. <code>null</code> is allowed.</td></tr>
+  <tr><td class="wrap"><code>public int Stock { get; set; }</code></td><td>Not nullable. Left out, it is <code>0</code>. Sending <code>null</code> gives 400.</td></tr>
+  <tr><td class="wrap"><code>public int? Rating { get; set; }</code></td><td>Optional number. <code>null</code> is allowed.</td></tr>
+  <tr><td class="wrap"><code>public bool IsActive { get; set; } = true;</code></td><td>Default value when the client sends nothing</td></tr>
+</table>
+<div class="note"><b>Use the <code>[Required]</code> attribute, not the C# <code>required</code> keyword.</b> The engine creates entities by reflection, and the keyword does not produce a validation error for the client.</div>
+
+<h3>Enums</h3>
+<pre><code>public enum WarehouseKind { Main, Cold, Transit }
+
+public class Warehouse : BaseEntity
+{
+    [Filterable]
+    public WarehouseKind Kind { get; set; }
+}</code></pre>
+<p>The client sends <code>"kind": "Cold"</code>. A wrong value answers: <code>"kind": ["Invalid value. Expected one of Main, Cold, Transit."]</code>. The first enum member is the default when the field is left out.</p>
+</section>
+
+<section>
+<h2>4. <code>[Api]</code>: request and response shapes</h2>
+<p>Each property can appear in three shapes: the <b>create</b> request, the <b>update</b> request and the <b>response</b>. With no <code>[Api]</code> attribute a property is in all three. <code>[Api(...)]</code> narrows that.</p>
+<table>
+  <tr><th style="width:39%">Attribute</th><th style="width:9%">Create</th><th style="width:9%">Update</th><th style="width:11%">Response</th><th>Typical use</th></tr>
+  <tr><td>(none) or <code>[Api(ApiIn.All)]</code></td><td>yes</td><td>yes</td><td>yes</td><td>Ordinary field</td></tr>
+  <tr><td><code>[Api(ApiIn.Response)]</code></td><td>no</td><td>no</td><td>yes</td><td>Computed or system value: total, status</td></tr>
+  <tr><td class="wrap"><code>[Api(ApiIn.Create | ApiIn.Response)]</code></td><td>yes</td><td>no</td><td>yes</td><td>Set once, then fixed: SKU, code</td></tr>
+  <tr><td><code>[Api(ApiIn.Request)]</code></td><td>yes</td><td>yes</td><td>no</td><td>Accepted but never shown: cost price, password</td></tr>
+  <tr><td><code>[Api(ApiIn.Create)]</code></td><td>yes</td><td>no</td><td>no</td><td>Write-once secret</td></tr>
+  <tr><td class="wrap"><code>[Api(ApiIn.Update | ApiIn.Response)]</code></td><td>no</td><td>yes</td><td>yes</td><td>Value that only exists after creation</td></tr>
+  <tr><td><code>[Api(ApiIn.None)]</code></td><td>no</td><td>no</td><td>no</td><td>Internal column, invisible to the API</td></tr>
+</table>
+<p><code>ApiIn.Request</code> is shorthand for <code>ApiIn.Create | ApiIn.Update</code>.</p>
+
+<h3>Example</h3>
+<pre><code>public class Product : BaseEntity
+{
+    [Required, MaxLength(200)]
+    public string Name { get; set; } = string.Empty;          // everywhere
+
+    [Api(ApiIn.Create | ApiIn.Response)]
+    [Required, MaxLength(50), Unique]
+    public string Sku { get; set; } = string.Empty;           // set once
+
+    [Api(ApiIn.Request)]
+    [Range(0, 1_000_000_000)]
+    public decimal CostPrice { get; set; }                    // never returned
+
+    [Api(ApiIn.Response)]
+    public int SoldCount { get; set; }                        // read-only for clients
+
+    [Api(ApiIn.None)]
+    public string? InternalNote { get; set; }                 // hidden
+}</code></pre>
+
+<div class="two">
+<div>
+<p class="cap">Create accepts</p>
+<pre class="json"><code>{
+  "name": "Green tea",
+  "sku": "TEA-001",
+  "costPrice": 4.20
+}</code></pre>
+<p class="cap">Update accepts</p>
+<pre class="json"><code>{
+  "name": "Green tea 100g",
+  "costPrice": 4.50
+}</code></pre>
+</div>
+<div>
+<p class="cap">Response</p>
+<pre class="json"><code>{
+  "id": 7,
+  "name": "Green tea 100g",
+  "sku": "TEA-001",
+  "soldCount": 0,
+  "createdAt": "2026-12-16T03:15:28.1Z",
+  "updatedAt": "2026-12-16T03:20:02.7Z"
+}</code></pre>
+</div>
+</div>
+
+<h3>What happens to fields the client should not send</h3>
+<p>A field that is not part of the shape is <b>ignored</b>, without an error. Sending <code>"sku"</code> in an update, or <code>"soldCount"</code> in a create, changes nothing. The same is true for <code>id</code>, <code>createdAt</code>, <code>updatedAt</code> and for properties that do not exist.</p>
+<div class="note"><b>A field that is not in the response cannot be filtered or sorted.</b> <code>?costPrice=3</code> on the example above answers 400 &ldquo;Unknown filter&rdquo;, even if you add <code>[Filterable]</code>. Otherwise a hidden value could be guessed through the list.</div>
+</section>
+
+<section>
+<h2>5. Validation attributes</h2>
+<p>Validation uses the standard attributes from <code>System.ComponentModel.DataAnnotations</code>. They run on create and on update, after the request is bound to the entity. All failures are returned together in one 400 response (section 12).</p>
+<table>
+  <tr><th style="width:38%">Attribute</th><th>Effect</th></tr>
+  <tr><td><code>[Required]</code></td><td>Text must be present and not empty</td></tr>
+  <tr><td><code>[MaxLength(200)]</code></td><td>Maximum length. Also sets the column size, so always put it on strings.</td></tr>
+  <tr><td><code>[MinLength(3)]</code></td><td>Minimum length of a string, or minimum number of elements in a <code>[Children]</code> list</td></tr>
+  <tr><td><code>[StringLength(50, MinimumLength = 3)]</code></td><td>Both limits in one attribute</td></tr>
+  <tr><td><code>[Range(0, 1_000_000)]</code></td><td>Number between two values, inclusive</td></tr>
+  <tr><td><code>[EmailAddress]</code>, <code>[Phone]</code>, <code>[Url]</code></td><td>Format checks</td></tr>
+  <tr><td><code>[RegularExpression("^[A-Z]{3}-\\d{3}$")]</code></td><td>Custom pattern</td></tr>
+</table>
+<p>Any attribute deriving from <code>ValidationAttribute</code> works, including your own. Add <code>ErrorMessage = "..."</code> to replace the default text.</p>
+
+<h3>Example</h3>
+<pre><code>public class Employee : BaseEntity
+{
+    [Required, MaxLength(200)]
+    public string FullName { get; set; } = string.Empty;
+
+    [Required, StringLength(10, MinimumLength = 10, ErrorMessage = "National code has 10 digits.")]
+    [RegularExpression("^\\d{10}$", ErrorMessage = "National code has 10 digits.")]
+    [Unique]
+    public string NationalCode { get; set; } = string.Empty;
+
+    [EmailAddress, MaxLength(200)]
+    public string? Email { get; set; }
+
+    [Range(0, 1_000_000_000)]
+    public decimal Salary { get; set; }
+}</code></pre>
+
+<p class="cap">Request with two mistakes, and the answer (real output from the Product entity)</p>
+<div class="two">
+<div>
+<pre class="json"><code>POST /api/products
+{
+  "name": "",
+  "price": -5,
+  "categoryId": 1
+}</code></pre>
+</div>
+<div>
+<pre class="json"><code>400
+"errors": {
+  "name":  ["The Name field is required."],
+  "sku":   ["The Sku field is required."],
+  "price": ["The field Price must be between
+             0 and 1000000000."]
+}</code></pre>
+</div>
+</div>
+
+<h3>Two kinds of 400</h3>
+<ul>
+  <li><b>Wrong type</b>: <code>"categoryId": "x"</code>, an unknown enum name, <code>null</code> for a non-nullable field. Reported first: <code>"categoryId": ["Invalid value. Expected int."]</code>.</li>
+  <li><b>Wrong value</b>: the attributes above. Checked once every field has the right type.</li>
+</ul>
+<p>Rules that compare fields or look at other records are business rules, not attributes (section 10).</p>
+</section>
+
+<section>
+<h2>6. Filter, sort, search, unique</h2>
+<p>These four attributes take no arguments. Nothing is filterable, sortable or searchable until you say so.</p>
+
+<h3><code>[Filterable]</code></h3>
+<p>The field can be used as a condition in the list endpoint.</p>
+<pre><code>[Filterable] public decimal Price { get; set; }
+[Filterable] public bool IsActive { get; set; }
+[Filterable] public int CategoryId { get; set; }</code></pre>
+<pre class="http"><code>GET /api/products?isActive=true
+GET /api/products?price.gte=10&amp;price.lt=50
+GET /api/products?categoryId.in=1,2,3</code></pre>
+<p>The operators are listed in section 11. Put it on foreign keys, status fields, flags and dates.</p>
+
+<h3><code>[Sortable]</code></h3>
+<pre><code>[Sortable] public string Name { get; set; } = string.Empty;
+[Sortable] public decimal Price { get; set; }</code></pre>
+<pre class="http"><code>GET /api/products?sort=name            ascending
+GET /api/products?sort=-price          descending
+GET /api/products?sort=-price,name     price descending, then name</code></pre>
+<p><code>id</code> and <code>createdAt</code> are always sortable. Without <code>sort</code> the list is ordered by <code>id</code>, or by the entity's <code>DefaultSort</code>.</p>
+
+<h3><code>[Searchable]</code></h3>
+<p>Only for <code>string</code> properties. <code>?search=tea</code> returns the rows where <b>any</b> searchable field contains the text.</p>
+<pre><code>[Searchable] public string Name { get; set; } = string.Empty;
+[Searchable] public string Sku { get; set; } = string.Empty;</code></pre>
+<pre class="http"><code>GET /api/products?search=tea</code></pre>
+<p>If the entity has no searchable field, <code>?search=</code> answers 400.</p>
+
+<h3><code>[Unique]</code></h3>
+<p>No two rows may have the same value. The service checks it on create and update and answers 409 with a readable message. A unique index in the database enforces it as well.</p>
+<pre><code>[Required, MaxLength(20), Unique]
+public string Phone { get; set; } = string.Empty;</code></pre>
+<pre class="json"><code>409
+{ "title": "Another Category already has name 'Demo Drinks'.", "status": 409, "code": "conflict" }</code></pre>
+<div class="note"><b>Adding <code>[Unique]</code> to an existing column needs a migration,</b> and the migration fails if the table already contains duplicates. On a string, combine it with <code>[MaxLength]</code>: SQL Server cannot index an unlimited text column.</div>
+
+<h3>All together</h3>
+<pre><code>[Required, MaxLength(200), Unique, Filterable, Sortable, Searchable]
+public string CompanyName { get; set; } = string.Empty;</code></pre>
+<p>Attributes can share one pair of brackets or stand on separate lines. The order does not matter.</p>
+</section>
+
+<section>
+<h2>7. References and <code>[Include]</code></h2>
+<p>A reference to another entity is two properties: the foreign key, and the navigation.</p>
+<pre><code>public class Product : BaseEntity
+{
+    [Filterable]
+    public int CategoryId { get; set; }          // what the client sends
+
+    [Include]
+    public Category? Category { get; set; }      // what the client gets back
+}</code></pre>
+<ul>
+  <li>The key is named <code>{Navigation}Id</code> and has type <code>int</code>. Use <code>int?</code> for an optional reference.</li>
+  <li>The navigation is nullable (<code>Category?</code>) and is never sent by the client.</li>
+  <li>Attributes for the contract go on the key: <code>[Filterable]</code>, <code>[Api(...)]</code>.</li>
+</ul>
+
+<h3>With and without <code>[Include]</code></h3>
+<div class="two">
+<div>
+<p class="cap">Without: only the id</p>
+<pre class="json"><code>{
+  "id": 1,
+  "name": "Cola Zero",
+  "categoryId": 1
+}</code></pre>
+</div>
+<div>
+<p class="cap">With <code>[Include]</code>: the record too</p>
+<pre class="json"><code>{
+  "id": 1,
+  "name": "Cola Zero",
+  "categoryId": 1,
+  "category": {
+    "id": 1,
+    "name": "Drinks",
+    "description": "cold"
+  }
+}</code></pre>
+</div>
+</div>
+<p>The included record uses its own response shape, so its hidden fields stay hidden. It is one level deep: the category's own references are not expanded.</p>
+
+<h3>Things to know</h3>
+<ul>
+  <li><b>Deleting a referenced record is refused.</b> Deleting a category that still has products answers 409. Nothing is cascaded.</li>
+  <li><b>An id that does not exist is rejected by the database</b> and answers 409. If you want a 400 that names the field, add a check in a business service; <code>ProductService</code> does this for <code>categoryId</code>.</li>
+  <li><b>Lists of references are not exposed.</b> <code>public List&lt;Product&gt; Products</code> on <code>Category</code> is ignored by the API. Clients ask for <code>GET /api/products?categoryId=1</code>. A list appears in the API only with <code>[Children]</code>.</li>
+</ul>
+</section>
+
+<section>
+<h2>8. Nested lists with <code>[Children]</code></h2>
+<p>Use <code>[Children]</code> when the records in a list have no life of their own: the lines of an order, the phone numbers of a contact. They are sent, returned, saved and deleted together with their parent.</p>
+<pre><code>public class Order : BaseEntity
+{
+    [Required, MaxLength(200)]
+    public string CustomerName { get; set; } = string.Empty;
+
+    [Children]
+    [MinLength(1, ErrorMessage = "An order needs at least one item.")]
+    public List&lt;OrderItem&gt; Items { get; set; } = [];
+}
+
+public class OrderItem : BaseEntity
+{
+    public int OrderId { get; set; }             // required: {Parent}Id, type int
+    public Order? Order { get; set; }            // optional back-reference
+
+    [Api(ApiIn.Create | ApiIn.Response)]
+    public int ProductId { get; set; }
+    [Include]
+    public Product? Product { get; set; }
+
+    [Range(1, 10_000)]
+    public int Quantity { get; set; }
+}</code></pre>
+
+<h3>Rules</h3>
+<ul>
+  <li>The property is a <code>List&lt;T&gt;</code>, initialised with <code>= [];</code>.</li>
+  <li>The child class derives from <code>BaseEntity</code> and has <code>public int {Parent}Id { get; set; }</code>. For parent <code>Order</code> that is <code>OrderId</code>. The application refuses to start without it.</li>
+  <li>The parent key is never exposed and cannot be set by the client.</li>
+  <li>A child entity gets <b>no endpoints of its own</b>: <code>/api/order-items</code> answers 404.</li>
+  <li>Everything is saved in one transaction. Deleting the parent deletes its children.</li>
+  <li>The child's own attributes (<code>[Api]</code>, validation, <code>[Include]</code>) apply inside the list.</li>
+</ul>
+
+<div class="two">
+<div>
+<p class="cap">Create</p>
+<pre class="json"><code>POST /api/orders
+{
+  "customerName": "Sara",
+  "items": [
+    { "productId": 5, "quantity": 2 },
+    { "productId": 9, "quantity": 1 }
+  ]
+}</code></pre>
+</div>
+<div>
+<p class="cap">Update: the list you send is the new list</p>
+<pre class="json"><code>PATCH /api/orders/12
+{
+  "items": [
+    { "id": 31, "quantity": 5 },
+    { "productId": 4, "quantity": 1 }
+  ]
+}</code></pre>
+</div>
+</div>
+<table>
+  <tr><th style="width:42%">Element in an update</th><th>Result</th></tr>
+  <tr><td>Has an <code>id</code> that belongs to this parent</td><td>That child is updated</td></tr>
+  <tr><td>Has no <code>id</code></td><td>A new child is added</td></tr>
+  <tr><td>Existing child not in the list</td><td>That child is deleted</td></tr>
+  <tr><td><code>items</code> left out of the request</td><td>The list is not touched</td></tr>
+</table>
+<p>Validation errors name the element: <code>"items[1].quantity": ["The field Quantity must be between 1 and 10000."]</code></p>
+<div class="note"><b>Limits.</b> <code>[Unique]</code> on a child field is enforced by the database index only, so a duplicate answers a generic 409. To hide a list from a shape, combine it: <code>[Children, Api(ApiIn.Response)]</code>.</div>
+</section>
+
+<section>
+<h2>9. <code>[ApiEntity]</code>: class-level settings</h2>
+<p>Optional. Put it on the class to change the route, remove endpoints or set list defaults. Every argument is optional.</p>
+<table>
+  <tr><th style="width:22%">Argument</th><th style="width:26%">Default</th><th>Meaning</th></tr>
+  <tr><td><code>Route</code></td><td>plural kebab-case of the class name</td><td>The segment after <code>/api/</code></td></tr>
+  <tr><td><code>Operations</code></td><td><code>ApiOps.All</code></td><td>Which endpoints exist</td></tr>
+  <tr><td><code>PageSize</code></td><td><code>20</code></td><td>Page size when the client sends none (maximum 200)</td></tr>
+  <tr><td><code>DefaultSort</code></td><td>by <code>id</code></td><td>Sort when the client sends none, in the same syntax as <code>?sort=</code></td></tr>
+</table>
+<p><code>ApiOps</code> values: <code>List</code>, <code>Get</code>, <code>Create</code>, <code>Update</code> (both PUT and PATCH), <code>Delete</code>, <code>All</code>. Combine them with <code>|</code>.</p>
+
+<h3>Examples</h3>
+<p class="cap">Custom route</p>
+<pre><code>[ApiEntity("people")]                     // /api/people instead of /api/persons
+public class Person : BaseEntity { ... }</code></pre>
+
+<p class="cap">Read-only entity</p>
+<pre><code>[ApiEntity(Operations = ApiOps.List | ApiOps.Get)]
+public class Country : BaseEntity { ... }</code></pre>
+<p>POST, PUT, PATCH and DELETE on <code>/api/countries</code> answer 405.</p>
+
+<p class="cap">No deletes, newest first, 50 per page</p>
+<pre><code>[ApiEntity(
+    Operations = ApiOps.All &amp; ~ApiOps.Delete,
+    PageSize = 50,
+    DefaultSort = "-createdAt")]
+public class Invoice : BaseEntity { ... }</code></pre>
+
+<p class="cap">Everything at once</p>
+<pre><code>[ApiEntity(Route = "stock-levels", Operations = ApiOps.List | ApiOps.Get | ApiOps.Update,
+           PageSize = 100, DefaultSort = "name,-capacity")]
+public class Warehouse : BaseEntity
+{
+    [Sortable] public string Name { get; set; } = string.Empty;
+    [Sortable] public int Capacity { get; set; }
+}</code></pre>
+
+<div class="note"><b>Every field in <code>DefaultSort</code> must be <code>[Sortable]</code></b> (<code>id</code> and <code>createdAt</code> already are). If not, the application refuses to start and the message names the field. A removed endpoint only disappears from HTTP; business code can still call the service.</div>
+</section>
+
+<section>
+<h2>10. Business rules and <code>[Action]</code></h2>
+<p>Attributes describe one field. When a rule compares fields, reads other records or changes them, write a service for that entity. It is the only code you write besides the entity.</p>
+<p>Create a class in <code>src/GenericApi.Application/Business</code> that derives from <code>GenericService&lt;T&gt;</code>. It is found automatically and replaces the generic service for that entity only.</p>
+<pre><code>public sealed class ProductService(
+    IRepository&lt;Product&gt; products,
+    IRepository&lt;Category&gt; categories,
+    IUnitOfWork unitOfWork,
+    EntityRegistry registry,
+    EntityMapper mapper)
+    : GenericService&lt;Product&gt;(products, unitOfWork, registry, mapper)
+{
+    protected override async Task BeforeCreateAsync(Product product, CancellationToken ct)
+    {
+        if (!await categories.AnyAsync(c =&gt; c.Id == product.CategoryId, ct))
+            throw new ValidationException("categoryId", $"Category {product.CategoryId} does not exist.");
+
+        if (product.Price &lt; product.CostPrice)
+            throw new BusinessRuleException("Price cannot be below cost price.");
+    }
+}</code></pre>
+
+<h3>Hooks</h3>
+<table>
+  <tr><th style="width:50%">Override</th><th>Runs</th></tr>
+  <tr><td class="wrap"><code>BeforeCreateAsync(entity, ct)</code></td><td>After validation, before the insert</td></tr>
+  <tr><td class="wrap"><code>BeforeUpdateAsync(entity, original, ct)</code></td><td>Before the update. <code>original</code> holds the values before the change.</td></tr>
+  <tr><td class="wrap"><code>BeforeDeleteAsync(entity, ct)</code></td><td>Before the delete</td></tr>
+</table>
+<p>A hook may change the entity (compute a total) and other entities through their repositories (reduce stock). Everything is saved in one transaction.</p>
+
+<h3>Exceptions</h3>
+<p>Throw; never build a response yourself. The central handler turns each exception into the right status.</p>
+<table>
+  <tr><th style="width:50%">Throw</th><th>Client receives</th></tr>
+  <tr><td class="wrap"><code>new ValidationException("field", "message")</code></td><td>400, with the message under that field</td></tr>
+  <tr><td class="wrap"><code>new NotFoundException(...)</code></td><td>404</td></tr>
+  <tr><td class="wrap"><code>new ConflictException("message")</code></td><td>409</td></tr>
+  <tr><td class="wrap"><code>new BusinessRuleException("message")</code></td><td>422</td></tr>
+</table>
+
+<h3><code>[Action]</code>: an operation that is not CRUD</h3>
+<p>Mark a public method of the business service. It becomes an endpoint without any endpoint code.</p>
+<pre><code>[Action]
+public async Task&lt;Order&gt; ConfirmAsync(int id, CancellationToken ct)
+{
+    var order = await GetAsync(id, ct);
+    if (order.Status != OrderStatus.Pending)
+        throw new BusinessRuleException("Only a pending order can be confirmed.");
+
+    order.Status = OrderStatus.Confirmed;
+    await UnitOfWork.SaveChangesAsync(ct);
+    return order;
+}</code></pre>
+<table>
+  <tr><th style="width:50%">Method</th><th>Endpoint</th></tr>
+  <tr><td><code>ConfirmAsync</code></td><td><code>POST /api/orders/{id}/confirm</code></td></tr>
+  <tr><td><code>MarkAsPaidAsync</code></td><td><code>POST /api/orders/{id}/mark-as-paid</code></td></tr>
+  <tr><td><code>[Action("void")] CancelAsync</code></td><td><code>POST /api/orders/{id}/void</code></td></tr>
+</table>
+<p>The signature must be exactly <code>Task&lt;TEntity&gt; NameAsync(int id, CancellationToken ct)</code>. The request has no body, and the response is the entity. Any other signature stops the application at startup.</p>
+</section>
+
+<section>
+<h2>11. Calling the API</h2>
+<h3>List parameters</h3>
+<table>
+  <tr><th style="width:30%">Parameter</th><th>Meaning</th></tr>
+  <tr><td><code>page</code></td><td>Page number, from 1</td></tr>
+  <tr><td><code>pageSize</code></td><td>1 to 200. Default 20, or the entity's <code>PageSize</code>.</td></tr>
+  <tr><td><code>sort</code></td><td>Comma-separated <code>[Sortable]</code> fields. A leading <code>-</code> means descending.</td></tr>
+  <tr><td><code>search</code></td><td>Text looked up in the <code>[Searchable]</code> fields</td></tr>
+  <tr><td><code>{field}</code> or <code>{field}.{op}</code></td><td>Filter on a <code>[Filterable]</code> field. Several filters are combined with AND.</td></tr>
+</table>
+
+<h3>Filter operators</h3>
+<table>
+  <tr><th style="width:17%">Operator</th><th style="width:38%">Example</th><th>Works on</th></tr>
+  <tr><td><code>eq</code> (default)</td><td><code>?isActive=true</code></td><td>Every type</td></tr>
+  <tr><td><code>ne</code></td><td><code>?status.ne=Cancelled</code></td><td>Every type</td></tr>
+  <tr><td><code>gt</code>, <code>gte</code></td><td><code>?price.gte=10</code></td><td>Numbers and dates</td></tr>
+  <tr><td><code>lt</code>, <code>lte</code></td><td><code>?birthDate.lt=2000-01-01</code></td><td>Numbers and dates</td></tr>
+  <tr><td><code>contains</code></td><td><code>?name.contains=tea</code></td><td>Strings</td></tr>
+  <tr><td><code>startsWith</code></td><td><code>?sku.startsWith=TEA-</code></td><td>Strings</td></tr>
+  <tr><td><code>endsWith</code></td><td><code>?phone.endsWith=001</code></td><td>Strings</td></tr>
+  <tr><td><code>in</code></td><td><code>?categoryId.in=1,2,3</code></td><td>Every type, comma-separated</td></tr>
+</table>
+<p>Enum values are written by name: <code>?kind=Cold</code>, <code>?status.in=Pending,Confirmed</code>.</p>
+
+<h3>List response</h3>
+<pre class="http"><code>GET /api/products?pageSize=1&amp;sort=-price</code></pre>
+<pre class="json"><code>{
+  "items": [
+    {
+      "id": 1, "name": "Cola Zero", "sku": "COLA-7413", "price": 12.00, "stock": 5,
+      "isActive": true, "categoryId": 1,
+      "createdAt": "2026-12-15T14:11:38.3557195Z", "updatedAt": "2026-12-15T14:11:38.7235316Z",
+      "category": { "id": 1, "name": "Drinks7413", "description": "cold",
+                    "createdAt": "2026-12-15T14:11:38.0027998Z", "updatedAt": null }
+    }
+  ],
+  "page": 1, "pageSize": 1, "totalCount": 5, "totalPages": 5
+}</code></pre>
+
+<h3>PUT and PATCH</h3>
+<table>
+  <tr><th style="width:17%">Verb</th><th>A field left out of the body</th></tr>
+  <tr><td><code>PUT</code></td><td>Goes back to its default value. Send the complete record.</td></tr>
+  <tr><td><code>PATCH</code></td><td>Keeps its current value. Send only what changes.</td></tr>
+</table>
+<p>Both validate the whole record afterwards and return it. In both, a <code>[Children]</code> list changes only when its key is present.</p>
+</section>
+
+<section>
+<h2>12. Errors</h2>
+<p>Every error has the same shape (RFC 9110 problem details) with a stable <code>code</code>. You do not write error handling in entities or services.</p>
+<table>
+  <tr><th style="width:11%">Status</th><th style="width:21%"><code>code</code></th><th>When</th></tr>
+  <tr><td>400</td><td><code>validation</code></td><td>Wrong type, failed validation attribute, unknown filter or sort field. Has an <code>errors</code> object.</td></tr>
+  <tr><td>400</td><td><code>bad_request</code></td><td>The body is not valid JSON</td></tr>
+  <tr><td>404</td><td><code>not_found</code></td><td>No record with that id</td></tr>
+  <tr><td>405</td><td></td><td>The operation was removed with <code>[ApiEntity(Operations = ...)]</code></td></tr>
+  <tr><td>409</td><td><code>conflict</code></td><td>Duplicate of a <code>[Unique]</code> value, record still referenced, reference to a missing record, or changed by someone else in the meantime</td></tr>
+  <tr><td>422</td><td><code>business_rule</code></td><td>A <code>BusinessRuleException</code> from a business service</td></tr>
+  <tr><td>500</td><td><code>internal_error</code></td><td>Unexpected failure. Details go to the log, not to the client.</td></tr>
+</table>
+
+<p class="cap">Validation error</p>
+<pre class="json"><code>{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+  "title": "One or more fields are invalid.",
+  "status": 400,
+  "code": "validation",
+  "errors": {
+    "name": ["The Name field is required."],
+    "price": ["The field Price must be between 0 and 1000000000."]
+  },
+  "traceId": "0HNQR4MP05M3F:00000001"
+}</code></pre>
+
+<p class="cap">Not found</p>
+<pre class="json"><code>{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+  "title": "Product with id '999999' was not found.",
+  "status": 404,
+  "code": "not_found",
+  "traceId": "0HNQR4MP05M3B:00000001"
+}</code></pre>
+
+<p class="cap">A filter on a field that is not filterable</p>
+<pre class="json"><code>"errors": {
+  "costPrice": ["Unknown filter. Filterable fields: id, name, sku, price, stock, isActive, categoryId."]
+}</code></pre>
+<p>The keys of <code>errors</code> are JSON field names, with a path for nested lists (<code>items[1].quantity</code>), so a client can show each message next to its input.</p>
+</section>
+
+<section>
+<h2>13. Cheat sheet and common mistakes</h2>
+<table>
+  <tr><th style="width:36%">Attribute</th><th style="width:14%">On</th><th>Effect</th></tr>
+  <tr><td><code>[Api(ApiIn.X)]</code></td><td>property</td><td>Shapes the property is in: <code>Create</code>, <code>Update</code>, <code>Response</code>, <code>Request</code>, <code>All</code>, <code>None</code></td></tr>
+  <tr><td><code>[Required]</code></td><td>property</td><td>Must be present and not empty</td></tr>
+  <tr><td><code>[MaxLength(n)]</code>, <code>[MinLength(n)]</code></td><td>property</td><td>Length limits; <code>MaxLength</code> also sizes the column</td></tr>
+  <tr><td><code>[Range(a, b)]</code></td><td>property</td><td>Numeric limits</td></tr>
+  <tr><td><code>[EmailAddress]</code>, <code>[RegularExpression]</code>, ...</td><td>property</td><td>Format checks</td></tr>
+  <tr><td><code>[Filterable]</code></td><td>property</td><td><code>?field=</code> and <code>?field.op=</code></td></tr>
+  <tr><td><code>[Sortable]</code></td><td>property</td><td><code>?sort=field</code>, <code>?sort=-field</code></td></tr>
+  <tr><td><code>[Searchable]</code></td><td>string</td><td>Included in <code>?search=</code></td></tr>
+  <tr><td><code>[Unique]</code></td><td>property</td><td>No duplicates: 409 and a unique index</td></tr>
+  <tr><td><code>[Include]</code></td><td>reference</td><td>Related record returned inside the response</td></tr>
+  <tr><td><code>[Children]</code></td><td><code>List&lt;T&gt;</code></td><td>Owned list, nested in requests and responses</td></tr>
+  <tr><td><code>[ApiEntity(...)]</code></td><td>class</td><td><code>Route</code>, <code>Operations</code>, <code>PageSize</code>, <code>DefaultSort</code></td></tr>
+  <tr><td><code>[Action]</code></td><td>service method</td><td><code>POST /api/{route}/{id}/{name}</code></td></tr>
+</table>
+
+<h3>When you need a migration</h3>
+<table>
+  <tr><th style="width:50%">Change</th><th>Migration</th></tr>
+  <tr><td>New entity; property added, removed, renamed or retyped</td><td>Yes</td></tr>
+  <tr><td><code>[MaxLength]</code>, <code>[Unique]</code>, nullable changed, <code>[Children]</code> added</td><td>Yes</td></tr>
+  <tr><td><code>[Api]</code>, <code>[Filterable]</code>, <code>[Sortable]</code>, <code>[Searchable]</code>, <code>[Include]</code></td><td>No</td></tr>
+  <tr><td><code>[Range]</code>, <code>[ApiEntity]</code>, <code>[Action]</code>, business services</td><td>No</td></tr>
+</table>
+<p>If unsure, run the <code>migrations add</code> command. An empty migration means nothing changed and can be removed with <code>dotnet ef migrations remove</code> (same <code>-p</code> and <code>-s</code> arguments).</p>
+
+<h3>Common mistakes</h3>
+<table>
+  <tr><th style="width:44%">Symptom</th><th>Cause and fix</th></tr>
+  <tr><td>Startup fails with <code>PendingModelChangesWarning</code></td><td>The entity changed and there is no migration. Add one.</td></tr>
+  <tr><td>Startup fails: <code>... needs 'public int OrderId { get; set; }'</code></td><td>The child of a <code>[Children]</code> list has no <code>{Parent}Id</code> property.</td></tr>
+  <tr><td>Startup fails: <code>... is not a [Sortable] field</code></td><td><code>DefaultSort</code> names a field without <code>[Sortable]</code>.</td></tr>
+  <tr><td>400 &ldquo;Unknown filter&rdquo;</td><td>The field has no <code>[Filterable]</code>, or it is not in the response.</td></tr>
+  <tr><td>A value sent by the client is silently not saved</td><td>The field is not in that shape. Check its <code>[Api(...)]</code>.</td></tr>
+  <tr><td>A required string accepts an empty request</td><td>The <code>required</code> keyword was used instead of the <code>[Required]</code> attribute.</td></tr>
+  <tr><td>PUT clears fields</td><td>PUT replaces the record. Use PATCH for partial changes.</td></tr>
+  <tr><td>A related record is missing from the response</td><td>The navigation has no <code>[Include]</code>.</td></tr>
+  <tr><td>404 on <code>/api/order-items</code></td><td>The entity is a <code>[Children]</code> child. It is reached through its parent.</td></tr>
+</table>
+
+<h3>Not provided</h3>
+<p>Authentication and authorisation, OpenAPI/Swagger, <code>[Include]</code> deeper than one level, and actions that take a request body. In Production, migrations are not applied automatically.</p>
+</section>
+
+</body>
+</html>

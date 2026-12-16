@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/GenericApi.Api/GenericApi.Api.csproj" />
+    <Project Path="src/GenericApi.Application/GenericApi.Application.csproj" />
+    <Project Path="src/GenericApi.Domain/GenericApi.Domain.csproj" />
+    <Project Path="src/GenericApi.Infrastructure/GenericApi.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/WithAI/">
+    <File Path="WithAI/Create-Solution-Prompt.md" />
+    <File Path="WithAI/How-to-use.md" />
+  </Folder>
+</Solution>
